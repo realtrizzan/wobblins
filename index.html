@@ -28,6 +28,8 @@ window.Wob = (function () {
 	// Changing this name makes every player start from the beginning.
 	const KEY = 'wobblins_save_2';
 	let sdk = null;
+	// Opening the test page with ?testads shows placeholder ads, because there are real ones on CrazyGames only.
+	const testAds = location.hostname.endsWith('.github.io') && new URLSearchParams(location.search).has('testads');
 
 	// Opening the test page with ?reset deletes the progress in this browser only.
 	if (location.hostname.endsWith('.github.io') && new URLSearchParams(location.search).has('reset')) {
@@ -48,7 +50,56 @@ window.Wob = (function () {
 		}
 	}
 
+	function settle(state, code) {
+		api.adCode = code || '';
+		api.adState = state;
+	}
+
+	function placeholderAd() {
+		const box = document.createElement('div');
+		box.style.cssText = 'position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:#222;color:#fff;font:bold 28px sans-serif';
+		document.body.appendChild(box);
+		api.adState = 'playing';
+		let left = 4;
+		const tick = () => {
+			box.textContent = 'Test ad ... ' + left;
+			if (left === 0) {
+				box.remove();
+				settle('finished');
+				return;
+			}
+			left -= 1;
+			setTimeout(tick, 1000);
+		};
+		tick();
+	}
+
 	const api = {
+		adState: 'idle',
+		adCode: '',
+		adblock: false,
+		adsReady: testAds,
+		ad: (type) => {
+			settle('requested');
+			if (testAds) {
+				placeholderAd();
+				return;
+			}
+			if (!sdk) {
+				settle('error', 'adsDisabled');
+				return;
+			}
+			try {
+				sdk.ad.requestAd(type, {
+					adStarted: () => settle('playing'),
+					adFinished: () => settle('finished'),
+					adError: (e) => settle('error', (e && e.code) || 'other'),
+				});
+			} catch (e) {
+				console.warn('Wobblins:', e);
+				settle('error', 'other');
+			}
+		},
 		ready: false,
 		locale: 'en',
 		muted: () => (sdk ? guard(() => !!sdk.game.settings.muteAudio, false) : false),
@@ -81,6 +132,10 @@ window.Wob = (function () {
 			await candidate.init();
 			if (candidate.environment === 'crazygames' || candidate.environment === 'local') {
 				sdk = candidate;
+				api.adsReady = candidate.environment === 'local';
+				guard(() => sdk.ad.hasAdblock().then((found) => {
+					api.adblock = !!found;
+				}).catch(() => {}));
 				const info = guard(() => sdk.user.systemInfo, null);
 				api.locale = (info && info.locale) || 'en';
 				return;
@@ -109,7 +164,7 @@ window.Wob = (function () {
 </div>
 <script src="index.js"></script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1732352,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1748512,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 (function () {
 	const engine = new Engine(GODOT_CONFIG);
