@@ -29,6 +29,16 @@ window.Wob = (function () {
 	const KEY = 'wobblins_save_2';
 	let sdk = null;
 
+	// Opening the test page with ?reset deletes the progress in this browser only.
+	if (location.hostname.endsWith('.github.io') && new URLSearchParams(location.search).has('reset')) {
+		try {
+			localStorage.removeItem(KEY);
+		} catch (e) {
+			console.warn('Wobblins:', e);
+		}
+		history.replaceState(null, '', location.pathname);
+	}
+
 	function guard(fn, fallback) {
 		try {
 			return fn();
