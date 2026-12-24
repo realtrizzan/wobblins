@@ -1,6 +1,6 @@
 # Wobblins
 
-A cute clicker game: tap the egg, hatch 30 Wobblins across 5 worlds and collect them all.
+A cute clicker game: tap the egg, hatch 48 Wobblins across 8 worlds, find 4 rare friends and build them a village.
 
 **[Play now](https://realtrizzan.github.io/wobblins/)**
 
