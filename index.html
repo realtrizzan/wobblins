@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+<title>Wobblins</title>
+<style>
+html, body, #canvas { margin: 0; padding: 0; border: 0; }
+body {
+	background: #7bd3f7; overflow: hidden; touch-action: none;
+	-webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none;
+	-webkit-touch-callout: none;
+}
+#canvas { display: block; }
+#canvas:focus { outline: none; }
+#status {
+	position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+	background: linear-gradient(#5cc8ff, #d3f5ff); font-family: "Arial Rounded MT Bold", "Trebuchet MS", sans-serif; color: #3a2340;
+}
+#egg { width: 110px; animation: wobble 0.9s ease-in-out infinite; transform-origin: 50% 95%; }
+@keyframes wobble { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(9deg); } }
+#bar { width: min(280px, 60vw); height: 22px; margin-top: 26px; border: 4px solid #3a2340; border-radius: 16px; background: #fff; overflow: hidden; }
+#fill { width: 4%; height: 100%; border-radius: 10px; background: #ff7eb6; transition: width 0.2s; }
+#notice { margin: 16px; text-align: center; white-space: pre-line; }
+</style>
+<script>
+window.Wob = (function () {
+	const KEY = 'wobblins_save';
+	let sdk = null;
+
+	function guard(fn, fallback) {
+		try {
+			return fn();
+		} catch (e) {
+			console.warn('Wobblins:', e);
+			return fallback;
+		}
+	}
+
+	const api = {
+		ready: false,
+		locale: 'en',
+		muted: () => (sdk ? guard(() => !!sdk.game.settings.muteAudio, false) : false),
+		game: (name, value) => {
+			if (sdk) {
+				guard(() => (value === undefined ? sdk.game[name]() : sdk.game[name](value)));
+			}
+		},
+		load: () => {
+			const cloud = sdk ? guard(() => sdk.data.getItem(KEY), null) : null;
+			return cloud || guard(() => localStorage.getItem(KEY), null) || '{}';
+		},
+		save: (text) => {
+			if (sdk) {
+				try {
+					sdk.data.setItem(KEY, text);
+					return;
+				} catch (e) {
+					// The data module is switched off in the submission form: use the browser storage below.
+				}
+			}
+			guard(() => localStorage.setItem(KEY, text));
+		},
+	};
+
+	async function connect() {
+		const candidate = window.CrazyGames && window.CrazyGames.SDK;
+		// Outside CrazyGames the SDK blocks for 7 seconds before it gives up, so skip it on GitHub Pages.
+		if (candidate && !location.hostname.endsWith('.github.io')) {
+			await candidate.init();
+			if (candidate.environment === 'crazygames' || candidate.environment === 'local') {
+				sdk = candidate;
+				const info = guard(() => sdk.user.systemInfo, null);
+				api.locale = (info && info.locale) || 'en';
+				return;
+			}
+		}
+		api.locale = navigator.language || 'en';
+	}
+
+	api.start = () => connect().catch((e) => console.warn('Wobblins:', e)).then(() => {
+		api.ready = true;
+	});
+	return api;
+}());
+</script>
+<script async src="https://sdk.crazygames.com/crazygames-sdk-v3.js" onload="Wob.start()" onerror="Wob.start()"></script>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+</head>
+<body>
+<canvas id="canvas">Your browser does not support the canvas tag.</canvas>
+<div id="status">
+	<svg id="egg" viewBox="10 5 108 116"><path d="M64 14c24 0 40 34 40 58 0 25-17 42-40 42S24 97 24 72c0-24 16-58 40-58z" fill="#ff8fc7" stroke="#8a2f63" stroke-width="5"/><circle cx="47" cy="66" r="8" fill="#3a2340"/><circle cx="81" cy="66" r="8" fill="#3a2340"/><circle cx="50" cy="63" r="3" fill="#fff"/><circle cx="84" cy="63" r="3" fill="#fff"/><path d="M54 80q10 11 20 0" fill="none" stroke="#3a2340" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="36" r="6" fill="#fff3a8"/><circle cx="78" cy="44" r="5" fill="#fff3a8"/><circle cx="70" cy="100" r="6" fill="#fff3a8"/></svg>
+	<div id="bar"><div id="fill"></div></div>
+	<div id="notice"></div>
+</div>
+<script src="index.js"></script>
+<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":384164,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+(function () {
+	const engine = new Engine(GODOT_CONFIG);
+	const status = document.getElementById('status');
+
+	function fail(err) {
+		console.error(err);
+		document.getElementById('bar').style.display = 'none';
+		document.getElementById('notice').textContent = (err && err.message) || String(err);
+	}
+
+	document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+	if (missing.length !== 0) {
+		fail('Your browser is missing features needed by this game:\n' + missing.join('\n'));
+		return;
+	}
+	engine.startGame({
+		onProgress: (current, total) => {
+			if (total > 0) {
+				document.getElementById('fill').style.width = Math.max(4, 100 * current / total) + '%';
+			}
+		},
+	}).then(() => status.remove(), fail);
+}());
+</script>
+</body>
+</html>
+
