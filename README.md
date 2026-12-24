@@ -1,6 +1,6 @@
 # Wobblins
 
-A cute clicker game: tap the egg, hatch 48 Wobblins across 8 worlds, find 4 rare friends and build them a village.
+A cute clicker game with a story: help big, fluffy Moku build playgrounds in 8 worlds, collect 52 Wobblins and find out who Mysto is.
 
 **[Play now](https://realtrizzan.github.io/wobblins/)**
 
